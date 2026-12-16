@@ -1,0 +1,26 @@
+'use client';
+import Link from 'next/link';
+import {useState} from 'react';
+import {useStore,money} from '../../components/StoreProvider';
+import {ProductImage} from '../../components/ProductCard';
+import {categories} from '../../lib/demo-products';
+import OrderList from '../../components/OrderList';
+import {api} from '../../lib/api';
+const blank={name:'',category:'Cleansers',price:0,stock:0,size:'',description:'',imageUrl:'',featured:false};
+export default function Admin(){
+ const {ready,user,mode,products,refresh}=useStore();const [tab,setTab]=useState('products');const [editing,setEditing]=useState(null);const [form,setForm]=useState(blank);const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');
+ function edit(p){setError('');setNotice('');setEditing(p?._id||'new');setForm(p?Object.fromEntries(Object.keys(blank).map(k=>[k,p[k]??blank[k]])):{...blank});}
+ const set=k=>e=>setForm(old=>({...old,[k]:e.target.value}));
+ async function submit(e){e.preventDefault();setBusy(true);setError('');try{await api(editing==='new'?'/products':'/products/'+editing,{method:editing==='new'?'POST':'PATCH',body:{...form,price:Number(form.price),stock:Number(form.stock)}});setEditing(null);setNotice('Product saved.');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function remove(p){if(!confirm('Delete '+p.name+'?'))return;setBusy(true);setError('');try{await api('/products/'+p._id,{method:'DELETE'});setNotice('Product deleted.');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ if(!ready)return <section className="section"><p>Loading…</p></section>;
+ if(user?.role!=='admin')return <section className="section empty"><h1>Admin access required.</h1><p>Sign in using your store administrator account.</p><Link href="/login" className="btn primary">Sign in</Link></section>;
+ return <section className="section admin"><div className="section-heading"><div><div className="eyebrow">STORE MANAGEMENT</div><h1>Dashboard.</h1></div><Link href="/" className="btn secondary">View storefront</Link></div>
+ <div className="stats"><div className="panel"><span>Total products</span><strong>{mode==='live'?products.length:'—'}</strong></div><div className="panel"><span>In stock</span><strong>{mode==='live'?products.filter(p=>p.stock>0).length:'—'}</strong></div><div className="panel"><span>Low stock (≤5)</span><strong>{mode==='live'?products.filter(p=>p.stock<=5).length:'—'}</strong></div></div>
+ <div className="admin-tabs"><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}>Products</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}>Orders</button></div>
+ {mode==='preview'&&<div className="preview-notice">Backend unavailable. <button onClick={refresh}>Retry</button></div>}{error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="success" role="status">{notice}</p>}
+ {tab==='orders'?<OrderList admin/>:<><div className="section-heading small"><h2>Product inventory</h2><button className="btn primary" disabled={mode!=='live'} onClick={()=>edit(null)}>+ Add product</button></div>
+ {editing&&<form className="panel form product-form" onSubmit={submit}><div className="section-heading small"><h3>{editing==='new'?'Add product':'Edit product'}</h3><button type="button" className="text-button" onClick={()=>setEditing(null)}>Cancel ×</button></div><div className="form-grid"><label>Name<input required minLength={2} maxLength={100} value={form.name} onChange={set('name')}/></label><label>Category<select value={form.category} onChange={set('category')}>{categories.slice(1).map(c=><option key={c}>{c}</option>)}</select></label><label>Price (EGP)<input type="number" min="0" max="1000000" step="0.01" required value={form.price} onChange={set('price')}/></label><label>Stock<input type="number" min="0" max="1000000" step="1" required value={form.stock} onChange={set('stock')}/></label><label>Size<input required value={form.size} onChange={set('size')}/></label><label>Image URL<input placeholder="https://… or /images/cream.webp" value={form.imageUrl} onChange={set('imageUrl')}/></label></div><label>Description<textarea required minLength={5} value={form.description} onChange={set('description')}/></label><label className="inline-check"><input type="checkbox" checked={form.featured} onChange={e=>setForm(old=>({...old,featured:e.target.checked}))}/> Featured on storefront</label><button className="btn primary" disabled={busy}>{busy?'Saving…':'Save product'}</button></form>}
+ {mode==='live'&&<div className="table-wrap"><table className="inventory"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead><tbody>{products.map(p=><tr key={p._id}><td><div className="inventory-name"><ProductImage product={p}/><div><b>{p.name}</b><small>{p.size}</small></div></div></td><td>{p.category}</td><td>{money(p.price)}</td><td><span className={'status '+(p.stock>5?'confirmed':'pending')}>{p.stock}</span></td><td><button className="text-button" disabled={busy} onClick={()=>edit(p)}>Edit</button> <button className="text-button danger" disabled={busy} onClick={()=>remove(p)}>Delete</button></td></tr>)}</tbody></table>{!products.length&&<p className="empty">No products yet.</p>}</div>}</>}
+ </section>;
+}

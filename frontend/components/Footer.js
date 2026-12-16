@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function Footer() { return <footer><div className="footer-inner"><div><Link href="/" className="wordmark">verdé<span>.</span><small>SKINCARE</small></Link><p>Make a little time for yourself.</p></div><div className="footer-links"><Link href="/#shop">Shop products</Link><Link href="/#ritual">Our philosophy</Link><Link href="/orders">Your orders</Link><Link href="/login">Account</Link></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} VERDÉ Skincare</span><span>EGP · Egypt</span></div></footer>; }
